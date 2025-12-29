@@ -1,0 +1,63 @@
+version: '3.8'
+
+services:
+  ad-server:
+    image: mcr.microsoft.com/windows/server:ltsc2022
+    container_name: ad-test-server
+    hostname: DC01
+    platform: windows/amd64
+    networks:
+      - ad-network
+    volumes:
+      # Mount your scripts and configuration
+      - .\ConfigurationFile:C:\Config
+      - .\Configure-ServerAD.ps1:C:\Scripts\Configure-ServerAD.ps1
+      - .\Configure-GroupPolicies.ps1:C:\Scripts\Configure-GroupPolicies.ps1
+      - .\QuickStart.ps1:C:\Scripts\QuickStart.ps1
+      - .\Test-Environment.ps1:C:\Scripts\Test-Environment.ps1
+    environment:
+      - DOMAIN_NAME=controlgmc.com
+      - DOMAIN_NETBIOS=CONTROLGMC
+      - SAFE_MODE_PASSWORD=P@ssw0rd123!
+    command: >
+      powershell -Command "
+      Write-Host 'Installing AD Domain Services...';
+      Install-WindowsFeature -Name AD-Domain-Services -IncludeManagementTools;
+      Write-Host 'Installing Active Directory Forest...';
+      Install-ADDSForest -DomainName 'controlgmc.com' -DomainNetbiosName 'CONTROLGMC' -SafeModeAdministratorPassword (ConvertTo-SecureString 'P@ssw0rd123!' -AsPlainText -Force) -InstallDns -Force;
+      Write-Host 'AD installed successfully. Container will remain running...';
+      Start-Sleep -Seconds 3600
+      "
+    isolation: process
+
+  # File Server for D:\SharedData testing
+  file-server:
+    image: mcr.microsoft.com/windows/server:ltsc2022
+    container_name: ad-file-server
+    hostname: FS01
+    platform: windows/amd64
+    networks:
+      - ad-network
+    volumes:
+      - .\ConfigurationFile:C:\Config
+      - shared-data:D:\SharedData
+      - .\Test-FileAccess.ps1:C:\Scripts\Test-FileAccess.ps1
+    depends_on:
+      - ad-server
+    environment:
+      - DOMAIN_NAME=controlgmc.com
+    command: >
+      powershell -Command "
+      Write-Host 'Joining domain...';
+      Start-Sleep -Seconds 60;
+      Add-Computer -DomainName 'controlgmc.com' -Credential (New-Object System.Management.Automation.PSCredential('CONTROLGMC\\Administrator', (ConvertTo-SecureString 'P@ssw0rd123!' -AsPlainText -Force))) -Force -Restart
+      "
+    isolation: process
+
+networks:
+  ad-network:
+    driver: nat
+
+volumes:
+  shared-data:
+    driver: local

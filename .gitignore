@@ -1,0 +1,20 @@
+# Audit data - contains sensitive information
+AuditFolder/
+*.csv
+
+# Configuration files - contains sensitive credentials and permissions
+ConfigurationFile/
+*.json
+*.config
+
+# PowerShell logs and outputs
+*.log
+Logs/
+
+# Backup files
+*.bak
+*.backup
+
+# Temporary files
+*.tmp
+temp/
